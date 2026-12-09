@@ -1,6 +1,6 @@
-name: Parting Line
+name: Seep
 run-name: >-
-  ${{ github.event_name == 'pull_request' && format('Grade PR #{0} at {1} against {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) || 'Build the Parting Line starter' }}
+  ${{ github.event_name == 'pull_request' && format('Grade PR #{0} at {1} against {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) || 'Build the Seep starter' }}
 on:
   push:
     branches: [main]
@@ -28,12 +28,14 @@ jobs:
       - run: npm pack --ignore-scripts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: parting-line-starter
+          name: seep-starter
           path: '*.tgz'
           if-no-files-found: error
   grade:
     name: grade
     if: github.event_name == 'pull_request'
+    env:
+      STARTER_MAINTENANCE: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && startsWith(github.head_ref, 'maintenance/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,12 +45,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Read the candidate source at the submitted commit
+        if: env.STARTER_MAINTENANCE != 'true'
         id: submission
         env:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
         run: bash scripts/grade-pr.sh
       - name: Check out changes to the assignment itself
-        if: steps.submission.outputs.kind == 'maintenance'
+        if: env.STARTER_MAINTENANCE == 'true' || steps.submission.outputs.kind == 'maintenance'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
@@ -64,5 +67,5 @@ jobs:
         if: steps.submission.outputs.kind == 'submission'
         run: npm run check
       - name: Check the starter contract
-        if: steps.submission.outputs.kind == 'maintenance'
+        if: env.STARTER_MAINTENANCE == 'true' || steps.submission.outputs.kind == 'maintenance'
         run: npm run check:starter

@@ -28,7 +28,7 @@ export async function openPage(t, modulePath = builtModule, api) {
     try {
       if (req.url === '/') {
         res.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': 'session=fixture; HttpOnly; Path=/; SameSite=Strict' });
-        return res.end('<!doctype html><title>Parting Line fixture</title>');
+        return res.end('<!doctype html><title>Seep fixture</title>');
       }
       if (req.url === '/worker.js') {
         res.writeHead(200, { 'Content-Type': 'text/javascript' });

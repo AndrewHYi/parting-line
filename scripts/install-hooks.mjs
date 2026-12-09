@@ -7,5 +7,5 @@ const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' })
 const checkout = git('rev-parse', '--show-toplevel');
 if (checkout.status === 0 && realpathSync(checkout.stdout.trim()) === root) {
   const configure = git('config', '--local', 'core.hooksPath', '.githooks');
-  if (configure.status !== 0) throw new Error('Could not install the Parting Line commit hook');
+  if (configure.status !== 0) throw new Error('Could not install the Seep commit hook');
 }

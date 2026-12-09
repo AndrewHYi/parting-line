@@ -29,7 +29,7 @@ test('candidate source is one self-contained TypeScript module', async () => {
 });
 
 test('a clean tarball install resolves the public types and loads the class in Chromium', async t => {
-  const temp = await mkdtemp(join(tmpdir(), 'parting-line-consumer-'));
+  const temp = await mkdtemp(join(tmpdir(), 'seep-consumer-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const runNpm = (args, cwd) => execFileSync('npm', args, { cwd, encoding: 'utf8', timeout: 30000 });
   const [packed] = JSON.parse(runNpm(['pack', '--ignore-scripts', '--json', '--pack-destination', temp], root));
@@ -41,7 +41,7 @@ test('a clean tarball install resolves the public types and loads the class in C
   await writeFile(join(project, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
   runNpm(['install', '--offline', '--no-audit', '--no-fund', join(temp, packed.filename)], project);
   await writeFile(join(project, 'consumer.ts'), `
-import Uploader from '@sublimate-demo/parting-line';
+import Uploader from '@sublimate-demo/seep';
 const uploader = new Uploader();
 uploader.setup({ endpoint: '/a/signer' });
 const result: Promise<string> = uploader.add({
@@ -57,7 +57,7 @@ const cleanup: Promise<void> = uploader.cancel();
     '--lib', 'ES2022,DOM,DOM.Iterable', 'consumer.ts'], { cwd: project });
   // Resolve the installed ESM entry without executing submitted code in Node.
   const entry = execFileSync(process.execPath, ['--input-type=module', '-e',
-    "console.log(import.meta.resolve('@sublimate-demo/parting-line'))"], { cwd: project, encoding: 'utf8' }).trim();
+    "console.log(import.meta.resolve('@sublimate-demo/seep'))"], { cwd: project, encoding: 'utf8' }).trim();
   const page = await openPage(t, new URL(entry));
   assert.deepEqual(await page.evaluate(() =>
     ['setup', 'add', 'cancel'].map(name => typeof window.uploader[name])), ['function', 'function', 'function']);

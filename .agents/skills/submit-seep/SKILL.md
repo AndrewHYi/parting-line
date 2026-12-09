@@ -1,9 +1,9 @@
 ---
-name: submit-parting-line
-description: Submit a Parting Line take-home from a contributor’s fork, wait for its upstream contract tests, and propose that exact implementation for the public candidate gallery. Use when the candidate asks to submit or publish their solution.
+name: submit-seep
+description: Submit a Seep take-home from a contributor’s fork, wait for its upstream contract tests, and propose that exact implementation for the public candidate gallery. Use when the candidate asks to submit or publish their solution.
 ---
 
-# Submit Parting Line
+# Submit Seep
 
 Carry the candidate’s solution through two pull requests. The first grades the code. The second adds the passing version to the demo site. Keep the upstream assignment available for the next person.
 
@@ -12,8 +12,8 @@ Carry the candidate’s solution through two pull requests. The first grades the
 Read the TODOs and HTTP contract in the assignment README. Use Node 24, npm, Git and an authenticated GitHub CLI. Run `gh auth status` and identify the contributor with `gh api user --jq .login`. Use their public fork. If starting fresh, run:
 
 ```sh
-gh repo fork AndrewHYi/parting-line --clone
-cd parting-line
+gh repo fork AndrewHYi/seep --clone
+cd seep
 git switch -c my-uploader
 npm ci
 npx --no-install playwright install chromium
@@ -26,10 +26,10 @@ Implement the assignment in `src/index.ts`. Run `npm run check`. Fix failures an
 
 ## Get a passing upstream grade
 
-Push the implementation branch to the candidate’s fork. Open a PR to `AndrewHYi/parting-line:main` from that fork and branch. Describe the behavior implemented and the local check. Reuse the existing assignment PR on subsequent attempts. Save its number as `pr`. The assignment PR can stay open.
+Push the implementation branch to the candidate’s fork. Open a PR to `AndrewHYi/seep:main` from that fork and branch. Describe the behavior implemented and the local check. Reuse the existing assignment PR on subsequent attempts. Save its number as `pr`. The assignment PR can stay open.
 
 ```sh
-upstream=AndrewHYi/parting-line
+upstream=AndrewHYi/seep
 sha=$(git rev-parse HEAD)
 gh pr checks "$pr" --repo "$upstream" --watch
 gh pr view "$pr" --repo "$upstream" --json headRefOid,headRepositoryOwner,headRepository,statusCheckRollup

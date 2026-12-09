@@ -16,6 +16,6 @@ test('untouched starter reports each named TODO in Chromium', async t => {
         return { name: error.name, message: error.message };
       }
     }, method);
-    assert.deepEqual(failure, { name: 'Error', message: 'TODO: implement PartingLine.' + method });
+    assert.deepEqual(failure, { name: 'Error', message: 'TODO: implement Seep.' + method });
   }
 });

@@ -7,16 +7,16 @@ export interface UploadOptions {
 }
 
 /** Implement all three TODOs in this file. The public contract is in README.md. */
-export default class PartingLine {
+export default class Seep {
   setup(_options: { endpoint: string }): void {
-    throw new Error('TODO: implement PartingLine.setup');
+    throw new Error('TODO: implement Seep.setup');
   }
 
   async add(_options: UploadOptions): Promise<string> {
-    throw new Error('TODO: implement PartingLine.add');
+    throw new Error('TODO: implement Seep.add');
   }
 
   async cancel(): Promise<void> {
-    throw new Error('TODO: implement PartingLine.cancel');
+    throw new Error('TODO: implement Seep.cancel');
   }
 }

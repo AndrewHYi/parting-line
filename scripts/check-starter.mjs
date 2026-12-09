@@ -3,7 +3,7 @@ import { run } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const suite = fileURLToPath(new URL('../test/browser.test.mjs', import.meta.url));
-const expected = /^page\.evaluate: Error: TODO: implement PartingLine\.setup$/;
+const expected = /^page\.evaluate: Error: TODO: implement Seep\.setup$/;
 let confirmed = 0;
 for await (const { type, data } of run({ files: [suite], timeout: 30000 })) {
   if (type === 'test:fail') {

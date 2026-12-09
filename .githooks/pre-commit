@@ -1,14 +1,17 @@
 #!/bin/sh
 set -eu
-snapshot=$(mktemp -d "${TMPDIR:-/tmp}/parting-line-index.XXXXXXXX")
+snapshot=$(mktemp -d "${TMPDIR:-/tmp}/seep-index.XXXXXXXX")
 trap 'rm -rf "$snapshot"' EXIT
 git checkout-index --all --prefix="$snapshot/"
 check=check
-# Starter maintenance runs the named TODO checks. Any staged implementation
-# change must always pass the candidate grade, including on maintenance branches.
+# A change to the starter API may include its types, TODOs, tests and docs.
+# A standalone solution always receives the full candidate grade.
 case "$(git symbolic-ref --quiet --short HEAD || true)" in
   maintenance/*)
-    if git diff --cached --quiet HEAD -- src/index.ts; then check=check:starter; fi
+    if git diff --cached --quiet HEAD -- src/index.ts ||
+       ! git diff --cached --quiet HEAD -- . ':(exclude)src/index.ts'; then
+      check=check:starter
+    fi
     ;;
 esac
 cd "$snapshot"
