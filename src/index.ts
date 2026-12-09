@@ -128,9 +128,9 @@ export default class Seep {
     return response;
   }
 
-  /** POST either the known identity or the original request ID and name. Await the acknowledgement. */
-  async abortUpload(_endpoint: string, _target: AbortTarget): Promise<void> {
-    throw new Error('TODO: implement Seep.abortUpload');
+  async abortUpload(endpoint: string, target: AbortTarget): Promise<void> {
+    const response = await postJson(endpoint, 'abort', target);
+    await response.json();
   }
 
   /** Provided for add(): send one part at a time and report accepted bytes. */
