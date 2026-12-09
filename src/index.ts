@@ -120,9 +120,12 @@ export default class Seep {
     return { partNumber: part.partNumber, etag };
   }
 
-  /** POST the ordered manifest. Verify the key and leave the Response readable for the caller. */
-  async completeUpload(_endpoint: string, _identity: UploadIdentity, _receipts: PartReceipt[]): Promise<Response> {
-    throw new Error('TODO: implement Seep.completeUpload');
+  async completeUpload(endpoint: string, identity: UploadIdentity, receipts: PartReceipt[]): Promise<Response> {
+    const parts = [...receipts].sort((left, right) => left.partNumber - right.partNumber);
+    const response = await postJson(endpoint, 'complete', { ...identity, parts });
+    const confirmation = await response.clone().json();
+    if (confirmation.key !== identity.key) throw new Error('Completion confirmed a different object key');
+    return response;
   }
 
   /** POST either the known identity or the original request ID and name. Await the acknowledgement. */
