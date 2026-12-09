@@ -6,16 +6,112 @@ export interface UploadOptions {
   error?: (message: string) => void;
 }
 
-/** Implement all three TODOs in this file. The public contract is in README.md. */
+export interface UploadPart {
+  partNumber: number;
+  body: Blob;
+}
+
+export interface StartInput {
+  requestId: string;
+  name: string;
+  size: number;
+}
+
+export interface UploadIdentity {
+  requestId: string;
+  key: string;
+  uploadId: string;
+}
+
+export interface SignedPart {
+  partNumber: number;
+  url: string;
+  checksumSHA256: string;
+}
+
+export interface PartReceipt {
+  partNumber: number;
+  etag: string;
+}
+
+export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'>;
+
 export default class Seep {
+  endpoint?: string;
+
+  /** Set by add() so repeated cancel() calls can wait for the same upload to settle. */
+  protected active?: {
+    controller: AbortController;
+    result: Promise<string>;
+    completing?: boolean;
+  };
+
+  /** Keep the signer endpoint on this instance with its trailing slashes removed. */
   setup(_options: { endpoint: string }): void {
     throw new Error('TODO: implement Seep.setup');
   }
 
+  /** Number the 6 MiB slices from one. The final Blob may be shorter. */
+  sliceFile(_file: Blob): UploadPart[] {
+    throw new Error('TODO: implement Seep.sliceFile');
+  }
+
+  /** POST the file metadata and part size. Keep the request ID with the returned identity. */
+  async startUpload(_endpoint: string, _input: StartInput, _signal: AbortSignal): Promise<UploadIdentity> {
+    throw new Error('TODO: implement Seep.startUpload');
+  }
+
+  /** Ask the signer for these part numbers. Its POST may redirect to a second server. */
+  async signParts(
+    _endpoint: string, _identity: UploadIdentity, _partNumbers: number[], _signal: AbortSignal,
+  ): Promise<SignedPart[]> {
+    throw new Error('TODO: implement Seep.signParts');
+  }
+
+  /** PUT raw bytes with the signed checksum. Preserve the quoted ETag in the receipt. */
+  async putPart(_part: UploadPart, _signed: SignedPart, _signal: AbortSignal): Promise<PartReceipt> {
+    throw new Error('TODO: implement Seep.putPart');
+  }
+
+  /** POST the ordered manifest. Verify the key and leave the Response readable for the caller. */
+  async completeUpload(_endpoint: string, _identity: UploadIdentity, _receipts: PartReceipt[]): Promise<Response> {
+    throw new Error('TODO: implement Seep.completeUpload');
+  }
+
+  /** POST either the known identity or the original request ID and name. Await the acknowledgement. */
+  async abortUpload(_endpoint: string, _target: AbortTarget): Promise<void> {
+    throw new Error('TODO: implement Seep.abortUpload');
+  }
+
+  /** Provided for add(): send one part at a time and report accepted bytes. */
+  protected async transferParts(
+    endpoint: string, identity: UploadIdentity, options: UploadOptions, signal: AbortSignal,
+  ): Promise<PartReceipt[]> {
+    const receipts: PartReceipt[] = [];
+    let uploaded = 0;
+    for (const part of this.sliceFile(options.file)) {
+      const [signed] = await this.signParts(endpoint, identity, [part.partNumber], signal);
+      if (!signed) throw new Error('Missing signing response for part ' + part.partNumber);
+      receipts.push(await this.putPart(part, signed, signal));
+      uploaded += part.body.size;
+      options.progress?.(uploaded / options.file.size);
+    }
+    return receipts;
+  }
+
+  /**
+   * Validate the input and set this.active to the controller and result for cancel().
+   * Start at zero progress, call startUpload(), transferParts() and completeUpload().
+   * Keep the best known abort target. Await cleanup on failure and clear active state when settled.
+   */
   async add(_options: UploadOptions): Promise<string> {
     throw new Error('TODO: implement Seep.add');
   }
 
+  /**
+   * An idle call resolves. During transfer, abort the controller held in this.active and
+   * await its result. A dispatched completion must settle even if cancel() is called.
+   */
   async cancel(): Promise<void> {
     throw new Error('TODO: implement Seep.cancel');
   }

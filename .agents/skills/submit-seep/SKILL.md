@@ -22,7 +22,7 @@ git config --local --get core.hooksPath
 
 The hooks path should be `.githooks`. On Linux, add `--with-deps` to the Playwright install if browser system dependencies are missing. If the candidate already has a checkout, inspect its remotes, branch and changes first. Reuse their fork and branch. Keep work for other tasks intact.
 
-Implement the assignment in `src/index.ts`. Run `npm run check`. Fix failures and rerun until it passes. Stage only `src/index.ts`, review the staged diff and commit normally. The pre-commit hook grades a clean copy of the **staged** files. Wait for it to finish successfully before pushing.
+Work through the README checkpoints in `src/index.ts`. Run `npm run step -- setup` to start, then the named test for each method as you implement it. Use `npm run steps` to see which checkpoints are passing. Before staging a submission, run `npm run check` for the complete upload and cancellation contract. Fix failures and rerun until it passes. Stage only `src/index.ts`, review the staged diff and commit normally. The pre-commit hook grades a clean copy of the **staged** files. Wait for it to finish successfully before pushing.
 
 ## Get a passing upstream grade
 

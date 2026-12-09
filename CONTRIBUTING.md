@@ -1,6 +1,6 @@
 # Contributing
 
-For an interview submission, branch from your fork’s current main, implement the TODOs in `src/index.ts`, run `npm run check` and follow the paired PR workflow. The upstream grader runs its own package scripts, tests and compiler settings against your submitted source. [Assignment and acceptance criteria](README.md) · [Submission skill](.agents/skills/submit-seep/SKILL.md)
+For an interview submission, branch from your fork’s current main, work through the TODOs in `src/index.ts` with `npm run step -- METHOD`, run `npm run check` and follow the paired PR workflow. The upstream grader runs its own package scripts, tests and compiler settings against your submitted source. [Assignment and acceptance criteria](README.md) · [Submission skill](.agents/skills/submit-seep/SKILL.md)
 
 For documentation, tooling or test maintenance, use a branch named `maintenance/<topic>`. The commit hook checks the staged starter on those branches. For an upstream change to the starter API, update the TODOs and their tests together. Submit solutions from a regular feature branch with only `src/index.ts` changed. Run the following from a clean checkout using Node.js 24.
 

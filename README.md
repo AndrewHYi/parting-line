@@ -1,22 +1,45 @@
 # Seep
 
-A TypeScript take-home with three leaks to plug. Implement `setup`, `add` and `cancel` to build a browser uploader that finishes a multipart upload when a different backend server signs the final part. Your caller supplies a file and a signer endpoint. Your implementation sends the file directly to storage and returns the object key assigned by the signer. A successful submission can run in the [candidate gallery](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html).
+Build a TypeScript browser uploader one method at a time. The browser sends file parts directly to storage, follows a handoff between two signers, and returns the object key assigned by the backend. You can test each of the nine TODOs before moving to the next. A passing submission can run in the [candidate gallery](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html).
 
 ## Get started
 
 1. Fork this repository, clone your fork and create a branch for your answer. [Fork Seep](https://github.com/AndrewHYi/seep/fork)
-2. Install Node.js 24, then run the commands below. Chromium runs against two loopback HTTP origins. The fixture creates its own files, sessions and signed URLs. In a Git checkout, `npm ci` installs a pre-commit hook that grades a clean copy of the staged files. Stage your completed `src/index.ts` before committing.
-3. Implement the three TODOs in `src/index.ts`. Keep all solution code in this file, use the browser Fetch API for requests and preserve the default class export. The same module must run in a browser tab and a dedicated worker. Use worker-compatible globals such as `fetch`, `crypto` and `AbortController`. The gallery worker has no DOM, `window`, XHR or external network access. The grader compiles your file under strict TypeScript with no runtime dependencies, imports, re-exports from other modules or triple-slash references. [Starter source](src/index.ts)
-4. Run `npm run check` until it passes. Submit the assignment and gallery PRs using the instructions below.
+2. Use Node.js 24 and run the commands below. On Linux, use `npx --no-install playwright install --with-deps chromium` if Chromium needs system dependencies.
+3. Edit `src/index.ts`. Start with one row in the checkpoint table and run its command as you work. [Starter source](src/index.ts)
 
 ```sh
 npm ci
 npx --no-install playwright install chromium
 npm run check:starter
-npm run check
+npm run step -- setup
 ```
 
-On Linux, use `npx --no-install playwright install --with-deps chromium` to install Chromium’s system dependencies. On untouched starter code, `check:starter` verifies each named TODO, the packaged API and the expected failures of the browser tests. `check` runs the actual submission grade and initially fails at `Seep.setup`.
+On the untouched starter, `npm run check:starter` verifies the named TODOs and the test environment. The final command runs the first checkpoint and initially reports its `setup` TODO. Run `npm run steps` at any time to see which checkpoints pass and which still need work.
+
+## Implementation checkpoints
+
+Each row has its own focused check. The six methods from `sliceFile` through `abortUpload` take all required data as arguments and can run on a fresh instance. The focused `add` check supplies working protocol methods. The `cancel` check supplies an active transfer so you can implement cancellation before finishing `add`. The full grade exercises failures and races with the real methods working together.
+
+| Step | Method | What to implement | Run this check |
+| --- | --- | --- | --- |
+| 1 | `setup` | Store the supplied endpoint in the public `endpoint` property and strip trailing slashes. | `npm run step -- setup` |
+| 2 | `sliceFile` | Turn a Blob into one-based `{ partNumber, body }` slices of up to 6 MiB each. | `npm run step -- sliceFile` |
+| 3 | `startUpload` | POST the file name, size, part size and request ID. Return the request ID with the assigned key and upload ID. | `npm run step -- startUpload` |
+| 4 | `signParts` | POST an identity and requested part numbers, follow the signing redirect and return the signed descriptors. | `npm run step -- signParts` |
+| 5 | `putPart` | PUT one slice to its signed URL with its checksum. Return its part number and quoted ETag. | `npm run step -- putPart` |
+| 6 | `completeUpload` | POST the ordered receipts, verify the exact key and return a readable completion Response. | `npm run step -- completeUpload` |
+| 7 | `abortUpload` | POST an upload identity or the original request ID and name. Resolve after the signer acknowledges cleanup. | `npm run step -- abortUpload` |
+| 8 | `add` | Coordinate one upload from input validation through callbacks and the final key. Keep enough state for cancellation and failure cleanup. | `npm run step -- add` |
+| 9 | `cancel` | Resolve when idle. During an upload, interrupt the transfer and wait for its result and backend cleanup. | `npm run step -- cancel` |
+
+The starter supplies `transferParts(endpoint, identity, options, signal)` for use inside `add`. It calls your slicing, signing and PUT methods, accumulates ordered receipts and reports progress after each accepted part. The provided `active` field holds the current controller, result promise and optional completion flag. Set it in `add` so that `cancel` can interrupt a transfer and await the same result. The `startUpload`, `signParts` and `putPart` methods receive an `AbortSignal` so they can propagate cancellation to fetch.
+
+Run **`npm run check`** for the final grade. It exercises the checkpoints, the full browser upload lifecycle and a clean installation of the packaged API. In a Git checkout, `npm ci` installs a pre-commit hook that runs this grade against a clean copy of your staged files. Stage your completed `src/index.ts` and commit once the full grade passes.
+
+## Implementation constraints
+
+Keep your solution in `src/index.ts` and preserve its exported types and default `Seep` class. Use the browser Fetch API and worker-compatible globals such as `crypto` and `AbortController`. Your implementation runs in a browser tab and a dedicated worker. The gallery worker exposes a local signer and storage fixture through fetch and has no DOM, `window`, XHR or external network access. Strict TypeScript compiles the submitted file with no runtime dependencies, imports, re-exports from other modules or triple-slash references.
 
 ## Public API
 

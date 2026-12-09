@@ -1,4 +1,4 @@
-name: Seep
+name: Seep upload checkpoints
 run-name: >-
   ${{ github.event_name == 'pull_request' && format('Grade PR #{0} at {1} against {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) || 'Build the Seep starter' }}
 on:
@@ -66,6 +66,6 @@ jobs:
       - name: Grade candidate
         if: steps.submission.outputs.kind == 'submission'
         run: npm run check
-      - name: Check the starter contract
+      - name: Verify every checkpoint starts at its own TODO
         if: env.STARTER_MAINTENANCE == 'true' || steps.submission.outputs.kind == 'maintenance'
         run: npm run check:starter
