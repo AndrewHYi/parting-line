@@ -5,27 +5,66 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { compileCandidate } from '../scripts/candidate-build.mjs';
 import { openPage } from './fixture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const tsc = fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url));
 
-test('candidate source is one self-contained TypeScript module', async () => {
-  const text = await readFile(new URL('../src/index.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(text, /^\s*(?:\/\/|\/\*+|\*)\s*@ts-nocheck\b/im, 'keep strict type checking enabled');
-  const source = ts.createSourceFile('index.ts', text, ts.ScriptTarget.Latest, true);
-  assert.equal(source.referencedFiles.length + source.typeReferenceDirectives.length + source.libReferenceDirectives.length, 0,
-    'keep declarations in src/index.ts');
-  function visit(node) {
-    const isImport = ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node) || ts.isImportTypeNode(node)
-      || (ts.isExportDeclaration(node) && node.moduleSpecifier)
-      || (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword
-        || (ts.isIdentifier(node.expression) && node.expression.text === 'require')));
-    assert.ok(!isImport, 'keep the uploader self-contained in src/index.ts');
-    ts.forEachChild(node, visit);
+test('the trusted compiler accepts only static imports of reviewed package roots', () => {
+  assert.throws(() => compileCandidate('export default interface OnlyTypes {}'), /runtime default export/);
+  for (const statement of [
+    "import 'other-package';", "import { nanoid } from 'nanoid/non-secure';", "import './local.js';",
+    "import 'https://example.invalid/plugin.js';", "export * from 'ky';", "void import('ky');",
+    "import value = require('ky');", "type Imported = typeof import('ky');",
+    "/// <reference path='./extra.ts' />", "// @ts-nocheck"
+  ]) {
+    assert.throws(() => compileCandidate(statement + '\nexport default class {}'), /reviewed|static imports|type checking/, statement);
   }
-  visit(source);
+});
+
+test('a dependency-free submission keeps the original TypeScript output byte for byte', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'seep-plain-build-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, 'src'));
+  const source = 'const identity = <T>(value: T): T => value;\nexport default class { readonly id = identity(17); }';
+  await writeFile(join(dir, 'src/index.ts'), source);
+  await writeFile(join(dir, 'tsconfig.json'), await readFile(join(root, 'tsconfig.json')));
+  await writeFile(join(dir, 'package.json'), '{"type":"module"}');
+  execFileSync(process.execPath, [tsc, '-p', dir]);
+  const output = compileCandidate(source);
+  assert.equal(output.javascript, await readFile(join(dir, 'dist/index.js'), 'utf8'));
+  assert.equal(output.declaration, await readFile(join(dir, 'dist/index.d.ts'), 'utf8'));
+});
+
+test('reviewed libraries run from one licensed browser module', async t => {
+  const source = `
+import ky from 'ky';
+import { nanoid } from 'nanoid';
+import { parse, string } from 'valibot';
+if ('process' in globalThis) throw new Error('Browser fixture');
+export default class Example {
+  async sample(): Promise<string[]> {
+    return [nanoid(), parse(string(), await ky.get('/sample').json())];
+  }
+}`;
+  const { javascript, declaration } = compileCandidate(source);
+  assert.equal(compileCandidate(source).javascript, javascript);
+  assert.doesNotMatch(declaration, /import/);
+  for (const notice of ['ky@2.2.0', 'nanoid@6.0.2', 'valibot@1.6.0', 'Sindre Sorhus', 'Andrey Sitnik', 'Fabian Hiller']) {
+    assert.ok(javascript.includes(notice), notice);
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'seep-reviewed-build-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'index.js');
+  await writeFile(file, javascript);
+  const page = await openPage(t, file, (req, res) => {
+    if (req.url === '/sample') return res.writeHead(200, { 'Content-Type': 'application/json' }).end('"sample"');
+    res.writeHead(404).end();
+  });
+  const [id, value] = await page.evaluate(() => window.uploader.sample());
+  assert.match(id, /^[A-Za-z0-9_-]{21}$/);
+  assert.equal(value, 'sample');
 });
 
 test('a clean tarball install resolves the public types and loads the class in Chromium', async t => {

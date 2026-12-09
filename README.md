@@ -4,7 +4,7 @@ Build a TypeScript browser uploader one method at a time. The browser sends file
 
 ## Get started
 
-1. Fork this repository, clone your fork and create a branch for your answer. [Fork Seep](https://github.com/AndrewHYi/seep/fork)
+1. Fork this repository, clone your fork and create a branch for your answer. The repository owner can use an ordinary branch in this repository for a reference submission. [Fork Seep](https://github.com/AndrewHYi/seep/fork)
 2. Use Node.js 24 and run the commands below. On Linux, use `npx --no-install playwright install --with-deps chromium` if Chromium needs system dependencies.
 3. Edit `src/index.ts`. Start with one row in the checkpoint table and run its command as you work. [Starter source](src/index.ts)
 
@@ -39,7 +39,15 @@ Run **`npm run check`** for the final grade. It exercises the checkpoints, the f
 
 ## Implementation constraints
 
-Keep your solution in `src/index.ts` and preserve its exported types and default `Seep` class. Use the browser Fetch API and worker-compatible globals such as `crypto` and `AbortController`. Your implementation runs in a browser tab and a dedicated worker. The gallery worker exposes a local signer and storage fixture through fetch and has no DOM, `window`, XHR or external network access. Strict TypeScript compiles the submitted file with no runtime dependencies, imports, re-exports from other modules or triple-slash references.
+Keep your solution in `src/index.ts` and preserve its exported types and default `Seep` class. Use the browser Fetch API and worker-compatible globals such as `crypto` and `AbortController`. Your implementation runs in a browser tab and a dedicated worker. The gallery worker exposes a local signer and storage fixture through fetch and has no DOM, `window`, XHR or external network access. You can use the platform alone or add static imports from the three reviewed package roots below. The upstream lockfile pins these versions. Keep changes in `src/index.ts`. The build rejects other packages, package subpaths, relative imports, dynamic imports, CommonJS loaders, re-exports from external modules and triple-slash references.
+
+| Package root | Version | Browser use |
+| --- | --- | --- |
+| `ky` | 2.2.0 | Fetch-based HTTP client |
+| `nanoid` | 6.0.2 | Random request IDs |
+| `valibot` | 1.6.0 | Validate untrusted data at the HTTP boundary |
+
+The trusted build type-checks the source with TypeScript 5.9.3. Source without imports retains its ordinary TypeScript output. For reviewed imports, esbuild 0.28.2 selects browser exports and bundles the JavaScript and library licenses into one ES module. Keep public declaration types independent of these libraries so a consumer can install the tarball offline. The upstream grade records the SHA-256 of the tested module, and the gallery checks the rebuilt module against that receipt.
 
 ## Public API
 
@@ -85,7 +93,7 @@ The Chromium tests inspect real request bodies, cross-origin PUTs, checksums, qu
 
 In Codex, ask **“Use `$submit-seep` to submit my solution and propose it for the demo gallery.”** The skill runs the local checks, waits for the upstream grade and prepares the linked gallery submission. [Submission skill](.agents/skills/submit-seep/SKILL.md)
 
-1. Open an assignment PR from your fork into `AndrewHYi/seep:main`. Submit the implementation in `src/index.ts`. Wait for the upstream grade on your exact head commit. Keep the PR available for verification. [Open the assignment PR](https://github.com/AndrewHYi/seep/compare)
+1. Open an assignment PR from your implementation branch into `AndrewHYi/seep:main`. Submit the implementation in `src/index.ts`. Wait for the upstream grade on your exact head commit. Keep the PR available for verification. [Open the assignment PR](https://github.com/AndrewHYi/seep/compare)
 2. Fork the research repository and register the passing assignment in its candidate gallery. Use the submission skill for the registration command and required evidence. Open your gallery PR against `AndrewHYi/nr-fargate-lb-sign-research:main` and link the two PRs in their descriptions. [Submission skill](.agents/skills/submit-seep/SKILL.md) · [Fork the gallery](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/fork) · [Open the gallery PR](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/compare)
 
 The gallery can publish a passing candidate while the assignment’s main branch continues to serve the starter. [Candidate gallery](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html)

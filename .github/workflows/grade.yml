@@ -66,6 +66,15 @@ jobs:
       - name: Grade candidate
         if: steps.submission.outputs.kind == 'submission'
         run: npm run check
+      - name: Fingerprint the graded browser module
+        id: fingerprint
+        if: steps.submission.outputs.kind == 'submission'
+        run: |
+          digest=$(sha256sum dist/index.js)
+          echo "sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
+      - name: Graded browser SHA-256 ${{ steps.fingerprint.outputs.sha256 }}
+        if: steps.submission.outputs.kind == 'submission'
+        run: sha256sum dist/index.js
       - name: Verify every checkpoint starts at its own TODO
         if: env.STARTER_MAINTENANCE == 'true' || steps.submission.outputs.kind == 'maintenance'
         run: npm run check:starter
