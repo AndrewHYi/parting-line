@@ -84,11 +84,25 @@ export default class Seep {
     return { requestId: input.requestId, key, uploadId };
   }
 
-  /** Ask the signer for these part numbers. Its POST may redirect to a second server. */
   async signParts(
-    _endpoint: string, _identity: UploadIdentity, _partNumbers: number[], _signal: AbortSignal,
+    endpoint: string, identity: UploadIdentity, partNumbers: number[], signal: AbortSignal,
   ): Promise<SignedPart[]> {
-    throw new Error('TODO: implement Seep.signParts');
+    const pending = new Set(partNumbers);
+    if (pending.size !== partNumbers.length || pending.size < 1 || pending.size > 5
+      || partNumbers.some(number => !Number.isSafeInteger(number) || number < 1)) {
+      throw new RangeError('Sign one to five distinct positive part numbers');
+    }
+    const response = await postJson(endpoint, 'sign', { ...identity, partNumbers }, signal);
+    const { urls } = await response.json();
+    if (!Array.isArray(urls) || urls.length !== pending.size) throw new Error('Incomplete signing response');
+    return urls.map(descriptor => {
+      if (!descriptor || !pending.delete(descriptor.partNumber)
+        || !isPresent(descriptor.url) || !isPresent(descriptor.checksumSHA256)) {
+        throw new Error('Invalid signed part descriptor');
+      }
+      const { partNumber, url, checksumSHA256 } = descriptor;
+      return { partNumber, url, checksumSHA256 };
+    });
   }
 
   /** PUT raw bytes with the signed checksum. Preserve the quoted ETag in the receipt. */
