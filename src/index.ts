@@ -38,6 +38,18 @@ export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'
 
 const partSize = 6 * 1024 * 1024;
 
+async function postJson(endpoint: string, action: string, fields: object, signal?: AbortSignal): Promise<Response> {
+  const response = await fetch(endpoint.replace(/\/+$/, '') + '/' + action, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(fields),
+    signal,
+  });
+  if (!response.ok) throw new Error(action + ' failed with HTTP ' + response.status);
+  return response;
+}
+
 function isPresent(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
@@ -65,9 +77,11 @@ export default class Seep {
     return parts;
   }
 
-  /** POST the file metadata and part size. Keep the request ID with the returned identity. */
-  async startUpload(_endpoint: string, _input: StartInput, _signal: AbortSignal): Promise<UploadIdentity> {
-    throw new Error('TODO: implement Seep.startUpload');
+  async startUpload(endpoint: string, input: StartInput, signal: AbortSignal): Promise<UploadIdentity> {
+    const response = await postJson(endpoint, 'start', { ...input, partSize }, signal);
+    const { key, uploadId } = await response.json();
+    if (!isPresent(key) || !isPresent(uploadId)) throw new Error('The signer returned an incomplete upload identity');
+    return { requestId: input.requestId, key, uploadId };
   }
 
   /** Ask the signer for these part numbers. Its POST may redirect to a second server. */
