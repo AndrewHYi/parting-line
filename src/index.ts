@@ -205,11 +205,17 @@ export default class Seep {
     }
   }
 
-  /**
-   * An idle call resolves. During transfer, abort the controller held in this.active and
-   * await its result. A dispatched completion must settle even if cancel() is called.
-   */
   async cancel(): Promise<void> {
-    throw new Error('TODO: implement Seep.cancel');
+    const transfer = this.active;
+    if (!transfer) return;
+    if (!transfer.completing) transfer.controller.abort();
+    try {
+      await transfer.result;
+    } catch (error) {
+      // A late caller observes a completion failure, even if the transport used AbortError.
+      if (!transfer.controller.signal.aborted || !(error instanceof Error) || error.name !== 'AbortError') {
+        throw error;
+      }
+    }
   }
 }
