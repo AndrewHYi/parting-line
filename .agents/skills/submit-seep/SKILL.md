@@ -9,7 +9,7 @@ Carry the candidate’s solution through two pull requests. The first grades the
 
 ## Prepare the assignment
 
-Read the TODOs and HTTP contract in the assignment README. Use Node 24, npm, Git and an authenticated GitHub CLI. Run `gh auth status` and identify the contributor with `gh api user --jq .login`. Use their public fork. If starting fresh, run:
+Read the TODOs and HTTP contract in the assignment README. Use Node 24, npm, Git and an authenticated GitHub CLI. Run `gh auth status` and identify the contributor with `gh api user --jq .login`. Use their public fork. For a reference submission by the canonical repository owner, use an ordinary implementation branch in the upstream repository and open the PR against its main branch. The same source-only diff, local hook and upstream grade apply. For a new contributor fork, run:
 
 ```sh
 gh repo fork AndrewHYi/seep --clone
@@ -22,11 +22,11 @@ git config --local --get core.hooksPath
 
 The hooks path should be `.githooks`. On Linux, add `--with-deps` to the Playwright install if browser system dependencies are missing. If the candidate already has a checkout, inspect its remotes, branch and changes first. Reuse their fork and branch. Keep work for other tasks intact.
 
-Work through the README checkpoints in `src/index.ts`. Run `npm run step -- setup` to start, then the named test for each method as you implement it. Use `npm run steps` to see which checkpoints are passing. Before staging a submission, run `npm run check` for the complete upload and cancellation contract. Fix failures and rerun until it passes. Stage only `src/index.ts`, review the staged diff and commit normally. The pre-commit hook grades a clean copy of the **staged** files. Wait for it to finish successfully before pushing.
+Work through the README checkpoints in `src/index.ts`. A solution may use static imports from the reviewed roots `ky`, `nanoid` and `valibot`. The upstream lockfile supplies the versions and the trusted build bundles their browser code and licenses. Run `npm run step -- setup` to start, then the named test for each method as you implement it. Use `npm run steps` to see which checkpoints are passing. Before staging a submission, run `npm run check` for the complete upload and cancellation contract. Fix failures and rerun until it passes. Stage only `src/index.ts`, review the staged diff and commit normally. The pre-commit hook grades a clean copy of the **staged** files. Wait for it to finish successfully before pushing.
 
 ## Get a passing upstream grade
 
-Push the implementation branch to the candidate’s fork. Open a PR to `AndrewHYi/seep:main` from that fork and branch. Describe the behavior implemented and the local check. Reuse the existing assignment PR on subsequent attempts. Save its number as `pr`. The assignment PR can stay open.
+Push the implementation branch to the submitting repository. Open a PR from that branch to `AndrewHYi/seep:main`. Describe the behavior implemented and the local check. Reuse the existing assignment PR on subsequent attempts. Save its number as `pr`. The assignment PR can stay open.
 
 ```sh
 upstream=AndrewHYi/seep
@@ -35,7 +35,7 @@ gh pr checks "$pr" --repo "$upstream" --watch
 gh pr view "$pr" --repo "$upstream" --json headRefOid,headRepositoryOwner,headRepository,statusCheckRollup
 ```
 
-Wait until the upstream workflow has been scheduled, including any approval GitHub requires for first-time contributors. Verify the reported head SHA equals `$sha`. Find the successful job named `grade` in the upstream workflow. Its details URL contains `/actions/runs/<run-id>/job/`. Save the run number as `run` and the head repository as `fork` in `owner/repository` form. If the head changed, or the job failed, was skipped, or is still pending, resolve that first. Continue only with a successful upstream grade for this SHA.
+Wait until the upstream workflow has been scheduled, including any approval GitHub requires for first-time contributors. Verify the reported head SHA equals `$sha`. Find the successful job named `grade` in the upstream workflow. Its details URL contains `/actions/runs/<run-id>/job/`. Save the run number as `run` and the actual head repository as `fork` in `owner/repository` form. If the head changed, or the job failed, was skipped, or is still pending, resolve that first. Continue only with a successful upstream grade for this SHA.
 
 ## Propose the demo
 

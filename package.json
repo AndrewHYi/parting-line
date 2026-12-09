@@ -27,7 +27,7 @@
   },
   "scripts": {
     "prepare": "npm run build && node scripts/install-hooks.mjs",
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
     "test": "npm run check",
     "test:browser": "npm run build && node --test --test-timeout=30000 test/browser.test.mjs",
     "test:pack": "npm run build && node --test --test-timeout=30000 test/package.test.mjs",
@@ -37,7 +37,11 @@
     "steps": "npm run build && node scripts/steps.mjs all"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
+    "ky": "2.2.0",
+    "nanoid": "6.0.2",
     "playwright": "1.65.2",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "valibot": "1.6.0"
   }
 }
