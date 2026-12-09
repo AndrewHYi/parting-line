@@ -105,9 +105,19 @@ export default class Seep {
     });
   }
 
-  /** PUT raw bytes with the signed checksum. Preserve the quoted ETag in the receipt. */
-  async putPart(_part: UploadPart, _signed: SignedPart, _signal: AbortSignal): Promise<PartReceipt> {
-    throw new Error('TODO: implement Seep.putPart');
+  async putPart(part: UploadPart, signed: SignedPart, signal: AbortSignal): Promise<PartReceipt> {
+    if (signed.partNumber !== part.partNumber) throw new Error('Signed URL belongs to a different part');
+    const response = await fetch(signed.url, {
+      method: 'PUT',
+      body: part.body,
+      headers: { 'x-amz-checksum-sha256': signed.checksumSHA256 },
+      credentials: 'omit',
+      signal,
+    });
+    if (!response.ok) throw new Error('Storage rejected part ' + part.partNumber + ' with HTTP ' + response.status);
+    const etag = response.headers.get('ETag');
+    if (!etag || !/^"[^"]+"$/.test(etag)) throw new Error('Storage did not return a quoted ETag');
+    return { partNumber: part.partNumber, etag };
   }
 
   /** POST the ordered manifest. Verify the key and leave the Response readable for the caller. */
