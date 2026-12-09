@@ -35,7 +35,18 @@ Each row has its own focused check. The six methods from `sliceFile` through `ab
 
 The starter supplies `transferParts(endpoint, identity, options, signal)` for use inside `add`. It calls your slicing, signing and PUT methods, accumulates ordered receipts and reports progress after each accepted part. The provided `active` field holds the current controller, result promise and optional completion flag. Set it in `add` so that `cancel` can interrupt a transfer and await the same result. The `startUpload`, `signParts` and `putPart` methods receive an `AbortSignal` so they can propagate cancellation to fetch.
 
-Run **`npm run check`** for the final grade. It exercises the checkpoints, the full browser upload lifecycle and a clean installation of the packaged API. In a Git checkout, `npm ci` installs a pre-commit hook that runs this grade against a clean copy of your staged files. Stage your completed `src/index.ts` and commit once the full grade passes.
+Run **`npm run check`** for the final grade. It exercises the checkpoints, the full browser upload lifecycle and a clean installation of the packaged API. In a Git checkout, `npm ci` installs a pre-commit hook that runs this grade against a clean copy of your staged files. Submit nine conventional commits, one per checkpoint. Each commit changes `src/index.ts` and adds your test at `test/candidate/<method>.js`. Keep other checkpoint methods intact and add shared helpers in the first commit that uses them. For example, use `feat(setup): normalize the signer endpoint` when you add `test/candidate/setup.js`.
+
+Write the test as a browser ES module with a default asynchronous function taking `(uploader, assert)`. The runner supplies a fresh uploader and Chromium page for each method. Exercise that method on the supplied instance and call `assert(condition, message)` to check the result. You can replace `window.fetch` with a controlled response, seed the uploader state or stub a sibling method when testing an individual checkpoint. Real network access is disabled in these tests. Example for the first checkpoint:
+
+```js
+export default async function (uploader, assert) {
+  uploader.setup({ endpoint: '/signer/' });
+  assert(uploader.endpoint === '/signer', 'setup removes the trailing slash');
+}
+```
+
+Use `npm run check:staged` to try the partial suite locally. The pre-commit hook rebuilds the staged snapshot, verifies each completed method against the upstream checkpoint and your test, and checks that every future method still raises its own original TODO. The ninth commit and pre-push hook run the full grade. The upstream PR also checks the nine-commit history, all nine authored tests, the package and the full upload lifecycle. Historical source-only submissions can still reproduce the official suite with `npm run check:official`.
 
 ## Implementation constraints
 
@@ -93,7 +104,7 @@ The Chromium tests inspect real request bodies, cross-origin PUTs, checksums, qu
 
 In Codex, ask **“Use `$submit-seep` to submit my solution and propose it for the demo gallery.”** The skill runs the local checks, waits for the upstream grade and prepares the linked gallery submission. [Submission skill](.agents/skills/submit-seep/SKILL.md)
 
-1. Open an assignment PR from your implementation branch into `AndrewHYi/seep:main`. Submit the implementation in `src/index.ts`. Wait for the upstream grade on your exact head commit. Keep the PR available for verification. [Open the assignment PR](https://github.com/AndrewHYi/seep/compare)
+1. Open an assignment PR from your implementation branch into `AndrewHYi/seep:main`. Include the implementation and nine named browser tests on the branch. Wait for the upstream grade on your exact head commit. Keep the PR available for verification. [Open the assignment PR](https://github.com/AndrewHYi/seep/compare)
 2. Fork the research repository and register the passing assignment in its candidate gallery. Use the submission skill for the registration command and required evidence. Open your gallery PR against `AndrewHYi/nr-fargate-lb-sign-research:main` and link the two PRs in their descriptions. [Submission skill](.agents/skills/submit-seep/SKILL.md) · [Fork the gallery](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/fork) · [Open the gallery PR](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/compare)
 
 The gallery can publish a passing candidate while the assignment’s main branch continues to serve the starter. [Candidate gallery](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html)
