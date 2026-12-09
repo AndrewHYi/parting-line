@@ -7,7 +7,7 @@ import { methods, testPath } from './checkpoints.mjs';
 const source = 'src/index.ts';
 const conventional = /^[a-z][a-z0-9-]*(?:\([^()\n]+\))?!?: \S/;
 
-function bodies(text) {
+function checkpointMethods(text) {
   const ast = ts.createSourceFile(source, text, ts.ScriptTarget.ES2022, true);
   const type = ast.statements.find(node => ts.isClassDeclaration(node) &&
     methods.every(name => node.members.some(member => member.name?.getText(ast) === name)));
@@ -15,19 +15,19 @@ function bodies(text) {
   return Object.fromEntries(methods.map(name => {
     const member = type.members.find(member => member.name?.getText(ast) === name);
     assert.ok(member.body, 'Missing method body for ' + name);
-    return [name, member.body.getText(ast)];
+    return [name, { body: member.body.getText(ast), declaration: member.getText(ast) }];
   }));
 }
 
 export function checkTransition(previous, next, method, completed) {
-  const before = bodies(previous), after = bodies(next);
+  const before = checkpointMethods(previous), after = checkpointMethods(next);
   for (const name of methods) {
-    if (name === method) assert.notEqual(after[name], before[name], 'Implement ' + name + ' alongside its new test');
-    else assert.equal(after[name], before[name], 'An atomic checkpoint may only change the body of ' + method);
+    if (name === method) assert.notEqual(after[name].body, before[name].body, 'Implement ' + name + ' alongside its new test');
+    else assert.equal(after[name].declaration, before[name].declaration, 'An atomic checkpoint may only change the method ' + method);
     if (completed.has(name) || name === method) continue;
     // The focused official test also verifies the exception actually occurs.
     const escaped = 'TODO: implement Seep.' + name;
-    const ast = ts.createSourceFile('method.ts', 'function pending() ' + after[name], ts.ScriptTarget.ES2022, true);
+    const ast = ts.createSourceFile('method.ts', 'function pending() ' + after[name].body, ts.ScriptTarget.ES2022, true);
     const statements = ast.statements[0].body.statements;
     const exp = statements[0]?.expression;
     assert.ok(statements.length === 1 && ts.isThrowStatement(statements[0]) && exp && ts.isNewExpression(exp) &&
@@ -36,8 +36,9 @@ export function checkTransition(previous, next, method, completed) {
   }
 }
 
-export function checkCommits(repository, base, tip) {
+export function checkCommits(repository, baseRef, tip) {
   const git = (...args) => execFileSync('git', ['-C', repository, ...args], { encoding: 'utf8' });
+  const base = git('rev-parse', '--verify', baseRef + '^{commit}').trim();
   const staged = tip === '--staged';
   const commits = staged ? [null] : git('rev-list', '--reverse', base + '..' + tip).trim().split('\n');
   if (!staged) assert.equal(commits.length, methods.length, 'Submit nine conventional solution commits');

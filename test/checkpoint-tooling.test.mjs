@@ -38,7 +38,7 @@ test('nine regular, additive source/test pairs form the accepted history and sta
     git('commit', '-qm', 'feat(' + method + '): exercise the checkpoint');
   }
   const tip = git('rev-parse', 'HEAD');
-  assert.equal(checkCommits(dir, base, tip), 9);
+  assert.equal(checkCommits(dir, tip + '~9', tip), 9);
   assert.throws(() => checkCommits(dir, base, tip + '~1'), /nine conventional/);
   git('switch', '--detach', '--quiet', base);
   assert.equal(materialize(dir, base, tip), 'checkpoints');
@@ -55,6 +55,7 @@ test('nine regular, additive source/test pairs form the accepted history and sta
 test('a checkpoint cannot complete another method or disguise an unfinished method', () => {
   const first = starter.replace(stub('setup'), 'return 1;');
   assert.throws(() => checkTransition(starter, first.replace(stub('cancel'), 'return 2;'), 'setup', new Set()), /only change/);
+  assert.throws(() => checkTransition(starter, first.replace('cancel()', 'cancel(p = 3)'), 'setup', new Set()), /only change/);
   const disguised = starter.replace(stub('cancel'), 'if (true) ' + stub('cancel'));
   assert.throws(() => checkTransition(disguised, disguised.replace(stub('setup'), 'return 1;'), 'setup', new Set()), /starter TODO/);
 });
