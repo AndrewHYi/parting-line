@@ -108,9 +108,11 @@ export default class Seep {
     return { partNumber: part.partNumber, etag: v.parse(text, response.headers.get('ETag')) };
   }
 
-  /** POST the ordered manifest. Verify the key and leave the Response readable for the caller. */
-  async completeUpload(_endpoint: string, _identity: UploadIdentity, _receipts: PartReceipt[]): Promise<Response> {
-    throw new Error('TODO: implement Seep.completeUpload');
+  async completeUpload(endpoint: string, identity: UploadIdentity, receipts: PartReceipt[]): Promise<Response> {
+    const parts = [...receipts].sort((a, b) => a.partNumber - b.partNumber);
+    const response = await signer.post(endpoint + '/complete', { json: { ...identity, parts } });
+    v.parse(v.object({ key: v.literal(identity.key) }), await response.clone().json());
+    return response;
   }
 
   /** POST either the known identity or the original request ID and name. Await the acknowledgement. */
