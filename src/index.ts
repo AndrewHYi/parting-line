@@ -1,4 +1,4 @@
-import ky from 'ky';
+import ky, { isHTTPError } from 'ky';
 import * as v from 'valibot';
 
 export interface UploadOptions {
@@ -51,6 +51,10 @@ const signatures = v.object({
 
 // The signer changes upload state. Only an idempotent storage PUT is replayable.
 const signer = ky.create({ credentials: 'same-origin', retry: 0, timeout: 30_000 });
+const storage = ky.create({
+  credentials: 'omit', timeout: false,
+  retry: { limit: 1, methods: ['put'], statusCodes: [408, 429, 500, 502, 503, 504], maxRetryAfter: 3_000 }
+});
 
 export default class Seep {
   endpoint?: string;
@@ -91,9 +95,17 @@ export default class Seep {
     return urls;
   }
 
-  /** PUT raw bytes with the signed checksum. Preserve the quoted ETag in the receipt. */
-  async putPart(_part: UploadPart, _signed: SignedPart, _signal: AbortSignal): Promise<PartReceipt> {
-    throw new Error('TODO: implement Seep.putPart');
+  async putPart(part: UploadPart, signed: SignedPart, signal: AbortSignal): Promise<PartReceipt> {
+    if (signed.partNumber !== part.partNumber) throw new Error('Signature belongs to a different part');
+    const response = await storage.put(signed.url, {
+      body: part.body, signal, headers: { 'x-amz-checksum-sha256': signed.checksumSHA256 }
+    }).catch(error => {
+      signal.throwIfAborted();
+      // The full request URL in Ky's error contains the storage signature.
+      const reason = isHTTPError(error) ? 'HTTP ' + error.response.status : 'network error';
+      throw new Error('Part ' + part.partNumber + ' upload failed (' + reason + ')');
+    });
+    return { partNumber: part.partNumber, etag: v.parse(text, response.headers.get('ETag')) };
   }
 
   /** POST the ordered manifest. Verify the key and leave the Response readable for the caller. */
