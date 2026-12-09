@@ -2,7 +2,7 @@
 
 For an interview submission, branch from your fork’s current main, implement the TODOs in `src/index.ts`, run `npm run check` and follow the paired PR workflow. The upstream grader runs its own package scripts, tests and compiler settings against your submitted source. [Assignment and acceptance criteria](README.md) · [Submission skill](.agents/skills/submit-parting-line/SKILL.md)
 
-For a change to the starter, describe which part of the exercise it affects. Run the following from a clean checkout using Node.js 24.
+For documentation, tooling or test maintenance, use a branch named `maintenance/<topic>`. The commit hook checks the staged starter on those branches. Changes to `src/index.ts` always run the candidate grade. Run the following from a clean checkout using Node.js 24.
 
 ```sh
 npm ci
