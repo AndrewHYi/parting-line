@@ -38,6 +38,7 @@ export interface PartReceipt {
 
 export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'>;
 
+const PART_SIZE = 6 * 1024 * 1024;
 const text = v.pipe(v.string(), v.nonEmpty());
 
 export default class Seep {
@@ -54,9 +55,11 @@ export default class Seep {
     this.endpoint = v.parse(text, endpoint).replace(/\/+$/, '');
   }
 
-  /** Number the 6 MiB slices from one. The final Blob may be shorter. */
-  sliceFile(_file: Blob): UploadPart[] {
-    throw new Error('TODO: implement Seep.sliceFile');
+  sliceFile(file: Blob): UploadPart[] {
+    return Array.from({ length: Math.ceil(file.size / PART_SIZE) }, (_, index) => ({
+      partNumber: index + 1,
+      body: file.slice(index * PART_SIZE, (index + 1) * PART_SIZE)
+    }));
   }
 
   /** POST the file metadata and part size. Keep the request ID with the returned identity. */
