@@ -40,8 +40,14 @@ export interface PartReceipt {
 export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'>;
 
 const PART_SIZE = 6 * 1024 * 1024;
+const SIGN_BATCH = 5;
 const text = v.pipe(v.string(), v.nonEmpty());
+const partNumber = v.pipe(v.number(), v.integer(), v.minValue(1));
+const batchNumbers = v.pipe(v.array(partNumber), v.minLength(1), v.maxLength(SIGN_BATCH));
 const session = v.object({ key: text, uploadId: text });
+const signatures = v.object({
+  urls: v.array(v.object({ partNumber, url: v.pipe(text, v.url()), checksumSHA256: text }))
+});
 
 // The signer changes upload state. Only an idempotent storage PUT is replayable.
 const signer = ky.create({ credentials: 'same-origin', retry: 0, timeout: 30_000 });
@@ -74,11 +80,15 @@ export default class Seep {
     return { ...assigned, requestId: input.requestId };
   }
 
-  /** Ask the signer for these part numbers. Its POST may redirect to a second server. */
-  async signParts(
-    _endpoint: string, _identity: UploadIdentity, _partNumbers: number[], _signal: AbortSignal,
-  ): Promise<SignedPart[]> {
-    throw new Error('TODO: implement Seep.signParts');
+  async signParts(endpoint: string, identity: UploadIdentity, partNumbers: number[], signal: AbortSignal): Promise<SignedPart[]> {
+    const requested = new Set(v.parse(batchNumbers, partNumbers));
+    if (requested.size !== partNumbers.length) throw new Error('Part numbers must be distinct');
+    const { urls } = await signer.post(endpoint + '/sign', { json: { ...identity, partNumbers }, signal }).json(signatures);
+    for (const descriptor of urls) {
+      if (!requested.delete(descriptor.partNumber)) throw new Error('Signer returned an unexpected part number');
+    }
+    if (requested.size) throw new Error('Signer omitted a requested part');
+    return urls;
   }
 
   /** PUT raw bytes with the signed checksum. Preserve the quoted ETag in the receipt. */
