@@ -1,6 +1,6 @@
 {
   "name": "@sublimate-demo/seep",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A TypeScript take-home interview about browser multipart uploads",
   "license": "MIT",
   "type": "module",
@@ -31,8 +31,10 @@
     "test": "npm run check",
     "test:browser": "npm run build && node --test --test-timeout=30000 test/browser.test.mjs",
     "test:pack": "npm run build && node --test --test-timeout=30000 test/package.test.mjs",
-    "check": "npm run build && node --test --test-timeout=30000 test/package.test.mjs test/browser.test.mjs",
-    "check:starter": "npm run build && node --test --test-timeout=30000 test/package.test.mjs test/starter.test.mjs && node scripts/check-starter.mjs"
+    "check": "npm run build && node --test --test-timeout=30000 test/package.test.mjs test/steps.test.mjs test/browser.test.mjs",
+    "check:starter": "npm run build && node --test --test-timeout=30000 test/package.test.mjs && node scripts/steps.mjs starter && node scripts/check-starter.mjs",
+    "step": "npm run build && node scripts/steps.mjs one",
+    "steps": "npm run build && node scripts/steps.mjs all"
   },
   "devDependencies": {
     "playwright": "1.65.2",

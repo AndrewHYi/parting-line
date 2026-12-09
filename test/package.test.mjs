@@ -52,6 +52,18 @@ const result: Promise<string> = uploader.add({
   error(message) { message.toLowerCase(); }
 });
 const cleanup: Promise<void> = uploader.cancel();
+
+async function useCheckpoints(file: Blob, signal: AbortSignal) {
+  const endpoint = '/a/signer';
+  const [part] = uploader.sliceFile(file);
+  const upload = await uploader.startUpload(endpoint, { requestId: 'example-request-id', name: 'sample.bin', size: file.size }, signal);
+  const [signed] = await uploader.signParts(endpoint, upload, [part.partNumber], signal);
+  const receipt = await uploader.putPart(part, signed, signal);
+  const completed: Response = await uploader.completeUpload(endpoint, upload, [receipt]);
+  await uploader.abortUpload(endpoint, upload);
+  await uploader.abortUpload(endpoint, {requestId: upload.requestId, name: 'sample.bin'});
+  return completed;
+}
 `);
   execFileSync(process.execPath, [tsc, '--strict', '--noEmit', '--module', 'NodeNext', '--target', 'ES2022',
     '--lib', 'ES2022,DOM,DOM.Iterable', 'consumer.ts'], { cwd: project });
