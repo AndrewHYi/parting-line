@@ -1,0 +1,41 @@
+{
+  "name": "@sublimate-demo/parting-line",
+  "version": "0.1.0",
+  "description": "A TypeScript take-home interview about browser multipart uploads",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndrewHYi/parting-line.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AndrewHYi/parting-line/issues"
+  },
+  "scripts": {
+    "prepare": "npm run build && node scripts/install-hooks.mjs",
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run check",
+    "test:browser": "npm run build && node --test --test-timeout=30000 test/browser.test.mjs",
+    "test:pack": "npm run build && node --test --test-timeout=30000 test/package.test.mjs",
+    "check": "npm run build && node --test --test-timeout=30000 test/package.test.mjs test/browser.test.mjs",
+    "check:starter": "npm run build && node --test --test-timeout=30000 test/package.test.mjs test/starter.test.mjs && node scripts/check-starter.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2",
+    "typescript": "5.9.3"
+  }
+}

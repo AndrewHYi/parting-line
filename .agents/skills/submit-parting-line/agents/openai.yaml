@@ -1,0 +1,4 @@
+interface:
+  display_name: "Submit Parting Line"
+  short_description: "Grade a take-home and submit its demo"
+  default_prompt: "Use $submit-parting-line to grade my Parting Line solution and propose it for the candidate gallery."

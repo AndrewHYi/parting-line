@@ -1,0 +1,58 @@
+---
+name: submit-parting-line
+description: Submit a Parting Line take-home from a contributor’s fork, wait for its upstream contract tests, and propose that exact implementation for the public candidate gallery. Use when the candidate asks to submit or publish their solution.
+---
+
+# Submit Parting Line
+
+Carry the candidate’s solution through two pull requests. The first grades the code. The second adds the passing version to the demo site. Keep the upstream assignment available for the next person.
+
+## Prepare the assignment
+
+Read the TODOs and HTTP contract in the assignment README. Use Node 24, npm, Git and an authenticated GitHub CLI. Run `gh auth status` and identify the contributor with `gh api user --jq .login`. Use their public fork. If starting fresh, run:
+
+```sh
+gh repo fork AndrewHYi/parting-line --clone
+cd parting-line
+git switch -c my-uploader
+npm ci
+npx --no-install playwright install chromium
+git config --local --get core.hooksPath
+```
+
+The hooks path should be `.githooks`. On Linux, add `--with-deps` to the Playwright install if browser system dependencies are missing. If the candidate already has a checkout, inspect its remotes, branch and changes first. Reuse their fork and branch. Keep work for other tasks intact.
+
+Implement the assignment in `src/index.ts`. Run `npm run check`. Fix failures and rerun until it passes. Stage only `src/index.ts`, review the staged diff and commit normally. The pre-commit hook grades a clean copy of the **staged** files. Wait for it to finish successfully before pushing.
+
+## Get a passing upstream grade
+
+Push the implementation branch to the candidate’s fork. Open a PR to `AndrewHYi/parting-line:main` from that fork and branch. Describe the behavior implemented and the local check. Reuse the existing assignment PR on subsequent attempts. Save its number as `pr`. The assignment PR can stay open.
+
+```sh
+upstream=AndrewHYi/parting-line
+sha=$(git rev-parse HEAD)
+gh pr checks "$pr" --repo "$upstream" --watch
+gh pr view "$pr" --repo "$upstream" --json headRefOid,headRepositoryOwner,headRepository,statusCheckRollup
+```
+
+Wait until the upstream workflow has been scheduled, including any approval GitHub requires for first-time contributors. Verify the reported head SHA equals `$sha`. Find the successful job named `grade` in the upstream workflow. Its details URL contains `/actions/runs/<run-id>/job/`. Save the run number as `run` and the head repository as `fork` in `owner/repository` form. If the head changed, or the job failed, was skipped, or is still pending, resolve that first. Continue only with a successful upstream grade for this SHA.
+
+## Propose the demo
+
+In a separate checkout, fork `AndrewHYi/nr-fargate-lb-sign-research`, start a branch from its current `main` and initialize its demo submodules with `git submodule update --init --recursive`. Reuse an existing submission branch and PR if updating your proposal. Choose an unused lowercase, hyphenated ID and a short display name. Carry `fork`, `sha`, `pr` and `run` from the grading step into this shell.
+
+```sh
+npm ci --prefix candidates --ignore-scripts
+node scripts/candidate-submission.mjs add --id "$id" --label "$label" \
+  --repository "$fork" --commit "$sha" --pull-request "$pr" --run-id "$run"
+node scripts/candidate-submission.mjs verify
+npm ci --prefix proof
+node --test tests/candidate-site.mjs
+node site/build.mjs "$(mktemp -d)"
+```
+
+If the GitHub API needs authentication locally, supply `GH_TOKEN="$(gh auth token)"` to the registration or verification command. Keep credentials out of the manifest, diff and PR. Follow the verifier’s diagnostic if the upstream evidence is stale or the submitted revision differs.
+
+Review and stage only `candidates/submissions/$id.json` and `candidates/submissions/$id.js`. Commit, push the demo branch to the contributor’s fork, and open a PR to the demo repository’s main branch. Include the assignment PR, exact commit and upstream Actions run. Watch the demo PR checks and return both PR links and their outcomes to the candidate.
+
+A demo maintainer reviews and merges the gallery PR. After the main-branch Pages deployment succeeds, open the gallery, follow the candidate’s link and try the upload. Each published demo links back to its source, assignment PR and grade. [Candidate implementations](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html)
