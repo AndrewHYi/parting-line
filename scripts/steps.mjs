@@ -1,10 +1,10 @@
 import { run } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const steps = ['setup', 'sliceFile', 'startUpload', 'signParts', 'putPart', 'completeUpload', 'abortUpload', 'add', 'cancel'];
+import { methods as steps, registered } from './checkpoints.mjs';
 const [mode, name, ...extra] = process.argv.slice(2);
 const one = mode === 'one';
-if (extra.length || (one ? !steps.includes(name) : !['all', 'starter'].includes(mode) || name !== undefined)) {
+if (extra.length || (one ? !steps.includes(name) : !['all', 'starter', 'staged'].includes(mode) || name !== undefined)) {
   console.error('Usage: npm run step -- METHOD\nChoose one of: ' + steps.join(', ') + '\nRun npm run steps to see all checkpoints.');
   process.exit(2);
 }
@@ -33,7 +33,13 @@ for await (const { type, data } of run({
   if (status === 'FAIL') console.error(error);
 }
 const count = status => [...results.values()].filter(result => result === status).length;
-if (mode === 'starter') {
+if (mode === 'staged') {
+  const completed = registered();
+  if (!completed.length || steps.some(step => results.get(step) !== (completed.includes(step) ? 'PASS' : 'TODO'))) {
+    console.error('Every authored checkpoint must pass and every unfinished checkpoint must report its own TODO.');
+    process.exitCode = 1;
+  }
+} else if (mode === 'starter') {
   console.log(count('TODO') + '/' + steps.length + ' checkpoints reached their own starter TODO.');
   if (count('TODO') !== steps.length) process.exitCode = 1;
 } else {

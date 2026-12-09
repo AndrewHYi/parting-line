@@ -51,7 +51,7 @@ jobs:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
         run: bash scripts/grade-pr.sh
       - name: Check out changes to the assignment itself
-        if: env.STARTER_MAINTENANCE == 'true' || steps.submission.outputs.kind == 'maintenance'
+        if: env.STARTER_MAINTENANCE == 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
@@ -65,7 +65,15 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium
       - name: Grade candidate
         if: steps.submission.outputs.kind == 'submission'
-        run: npm run check
+        run: npm run check:official
+      - name: Verify nine candidate-authored browser tests
+        if: steps.submission.outputs.format == 'checkpoints'
+        env:
+          BASE: ${{ steps.submission.outputs.base }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node scripts/atomic-checkpoints.mjs . "$BASE" "$HEAD_SHA"
+          npm run test:authored
       - name: Fingerprint the graded browser module
         id: fingerprint
         if: steps.submission.outputs.kind == 'submission'
