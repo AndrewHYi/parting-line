@@ -54,6 +54,11 @@ function isPresent(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
 
+// An observer exception must never turn a completed upload into an abort request.
+function notify(observer: () => void): void {
+  try { observer(); } catch (error) { queueMicrotask(() => { throw error; }); }
+}
+
 export default class Seep {
   endpoint?: string;
 
@@ -144,18 +149,60 @@ export default class Seep {
       if (!signed) throw new Error('Missing signing response for part ' + part.partNumber);
       receipts.push(await this.putPart(part, signed, signal));
       uploaded += part.body.size;
-      options.progress?.(uploaded / options.file.size);
+      notify(() => options.progress?.(uploaded / options.file.size));
     }
     return receipts;
   }
 
-  /**
-   * Validate the input and set this.active to the controller and result for cancel().
-   * Start at zero progress, call startUpload(), transferParts() and completeUpload().
-   * Keep the best known abort target. Await cleanup on failure and clear active state when settled.
-   */
-  async add(_options: UploadOptions): Promise<string> {
-    throw new Error('TODO: implement Seep.add');
+  async add(options: UploadOptions): Promise<string> {
+    const endpoint = this.endpoint;
+    if (endpoint === undefined) throw new Error('Call setup before adding a file');
+    if (this.active) throw new Error('An upload is already active');
+    if (!isPresent(options?.name) || !options.file || !Number.isSafeInteger(options.file.size)
+      || options.file.size <= 0 || typeof options.file.slice !== 'function') {
+      throw new TypeError('Expected a nonempty file and name');
+    }
+    const controller = new AbortController();
+    // Install active state before any observer can re-enter add() or cancel().
+    const result = Promise.resolve().then(() => this.transfer(endpoint, options, controller.signal));
+    this.active = { controller, result };
+    try {
+      return await result;
+    } finally {
+      this.active = undefined;
+    }
+  }
+
+  private async transfer(endpoint: string, options: UploadOptions, signal: AbortSignal): Promise<string> {
+    const words = crypto.getRandomValues(new Uint32Array(4));
+    const requestId = Array.from(words, word => word.toString(16).padStart(8, '0')).join('-');
+    const { file, name } = options;
+    let target: AbortTarget | undefined;
+    try {
+      notify(() => options.progress?.(0));
+      signal.throwIfAborted();
+      target = { requestId, name };
+      const identity = await this.startUpload(endpoint, { requestId, name, size: file.size }, signal);
+      target = identity;
+      const receipts = await this.transferParts(endpoint, identity, options, signal);
+      signal.throwIfAborted();
+      if (this.active) this.active.completing = true;
+      const response = await this.completeUpload(endpoint, identity, receipts);
+      notify(() => options.complete?.(response, identity.key));
+      return identity.key;
+    } catch (cause) {
+      let failure = cause;
+      if (target) {
+        try {
+          await this.abortUpload(endpoint, target);
+        } catch (cleanup) {
+          failure = new AggregateError([cause, cleanup], 'The signer could not confirm upload cleanup');
+        }
+      }
+      const message = failure instanceof Error ? failure.message : String(failure);
+      notify(() => options.error?.(message));
+      throw failure;
+    }
   }
 
   /**
