@@ -1,4 +1,5 @@
 import ky, { isHTTPError } from 'ky';
+import { nanoid } from 'nanoid';
 import * as v from 'valibot';
 
 export interface UploadOptions {
@@ -44,6 +45,7 @@ const SIGN_BATCH = 5;
 const text = v.pipe(v.string(), v.nonEmpty());
 const partNumber = v.pipe(v.number(), v.integer(), v.minValue(1));
 const batchNumbers = v.pipe(v.array(partNumber), v.minLength(1), v.maxLength(SIGN_BATCH));
+const uploadInput = v.object({ name: text, file: v.pipe(v.blob(), v.minSize(1)) });
 const session = v.object({ key: text, uploadId: text });
 const signatures = v.object({
   urls: v.array(v.object({ partNumber, url: v.pipe(text, v.url()), checksumSHA256: text }))
@@ -119,29 +121,64 @@ export default class Seep {
     await signer.post(endpoint + '/abort', { json: target }).arrayBuffer();
   }
 
-  /** Provided for add(): send one part at a time and report accepted bytes. */
-  protected async transferParts(
-    endpoint: string, identity: UploadIdentity, options: UploadOptions, signal: AbortSignal,
-  ): Promise<PartReceipt[]> {
+  protected async transferParts(endpoint: string, identity: UploadIdentity, options: UploadOptions, signal: AbortSignal): Promise<PartReceipt[]> {
+    const parts = this.sliceFile(options.file);
     const receipts: PartReceipt[] = [];
-    let uploaded = 0;
-    for (const part of this.sliceFile(options.file)) {
-      const [signed] = await this.signParts(endpoint, identity, [part.partNumber], signal);
-      if (!signed) throw new Error('Missing signing response for part ' + part.partNumber);
-      receipts.push(await this.putPart(part, signed, signal));
-      uploaded += part.body.size;
-      options.progress?.(uploaded / options.file.size);
+    let accepted = 0;
+    for (let i = 0; i < parts.length; i += SIGN_BATCH) {
+      const batch = parts.slice(i, i + SIGN_BATCH);
+      const signed = await this.signParts(endpoint, identity, batch.map(part => part.partNumber), signal);
+      const byNumber = new Map(signed.map(descriptor => [descriptor.partNumber, descriptor]));
+      for (const part of batch) {
+        const descriptor = byNumber.get(part.partNumber);
+        if (!descriptor) throw new Error('Missing signature for part ' + part.partNumber);
+        receipts.push(await this.putPart(part, descriptor, signal));
+        accepted += part.body.size;
+        options.progress?.(accepted / options.file.size);
+      }
     }
     return receipts;
   }
 
-  /**
-   * Validate the input and set this.active to the controller and result for cancel().
-   * Start at zero progress, call startUpload(), transferParts() and completeUpload().
-   * Keep the best known abort target. Await cleanup on failure and clear active state when settled.
-   */
-  async add(_options: UploadOptions): Promise<string> {
-    throw new Error('TODO: implement Seep.add');
+  async add(options: UploadOptions): Promise<string> {
+    const endpoint = this.endpoint;
+    if (endpoint === undefined) throw new Error('Configure the signer first');
+    if (this.active) throw new Error('This uploader already has an active file');
+    const { name, file } = v.parse(uploadInput, options);
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const requestId = nanoid();
+
+    // Install active state before invoking callbacks or sending any requests.
+    const result = Promise.resolve().then(async () => {
+      let cleanup: AbortTarget | undefined;
+      let response: Response;
+      let key: string;
+      try {
+        options.progress?.(0);
+        signal.throwIfAborted();
+        cleanup = { name, requestId };
+        const identity = await this.startUpload(endpoint, { name, requestId, size: file.size }, signal);
+        cleanup = identity;
+        const receipts = await this.transferParts(endpoint, identity, options, signal);
+        signal.throwIfAborted();
+        this.active!.completing = true;
+        response = await this.completeUpload(endpoint, identity, receipts);
+        key = identity.key;
+      } catch (error) {
+        let failure = error;
+        if (cleanup) {
+          try { await this.abortUpload(endpoint, cleanup); }
+          catch (cleanupError) { failure = cleanupError; }
+        }
+        options.error?.(failure instanceof Error ? failure.message : String(failure));
+        throw failure;
+      }
+      options.complete?.(response, key);
+      return key;
+    }).finally(() => { this.active = undefined; });
+    this.active = { controller, result };
+    return result;
   }
 
   /**
