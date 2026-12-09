@@ -36,6 +36,10 @@ export interface PartReceipt {
 
 export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'>;
 
+function isPresent(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
 export default class Seep {
   endpoint?: string;
 
@@ -46,9 +50,9 @@ export default class Seep {
     completing?: boolean;
   };
 
-  /** Keep the signer endpoint on this instance with its trailing slashes removed. */
-  setup(_options: { endpoint: string }): void {
-    throw new Error('TODO: implement Seep.setup');
+  setup({ endpoint }: { endpoint: string }): void {
+    if (!isPresent(endpoint)) throw new TypeError('A signer endpoint is required');
+    this.endpoint = endpoint.replace(/\/+$/, '');
   }
 
   /** Number the 6 MiB slices from one. The final Blob may be shorter. */
