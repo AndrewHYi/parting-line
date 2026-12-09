@@ -1,3 +1,4 @@
+import ky from 'ky';
 import * as v from 'valibot';
 
 export interface UploadOptions {
@@ -40,6 +41,10 @@ export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'
 
 const PART_SIZE = 6 * 1024 * 1024;
 const text = v.pipe(v.string(), v.nonEmpty());
+const session = v.object({ key: text, uploadId: text });
+
+// The signer changes upload state. Only an idempotent storage PUT is replayable.
+const signer = ky.create({ credentials: 'same-origin', retry: 0, timeout: 30_000 });
 
 export default class Seep {
   endpoint?: string;
@@ -62,9 +67,11 @@ export default class Seep {
     }));
   }
 
-  /** POST the file metadata and part size. Keep the request ID with the returned identity. */
-  async startUpload(_endpoint: string, _input: StartInput, _signal: AbortSignal): Promise<UploadIdentity> {
-    throw new Error('TODO: implement Seep.startUpload');
+  async startUpload(endpoint: string, input: StartInput, signal: AbortSignal): Promise<UploadIdentity> {
+    const assigned = await signer.post(endpoint + '/start', {
+      json: { ...input, partSize: PART_SIZE }, signal
+    }).json(session);
+    return { ...assigned, requestId: input.requestId };
   }
 
   /** Ask the signer for these part numbers. Its POST may redirect to a second server. */
