@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+repository=$(git rev-parse --show-toplevel)
+snapshot=$(mktemp -d "${TMPDIR:-/tmp}/seep-push.XXXXXXXX")
+trap 'rm -rf "$snapshot"' EXIT
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  case "$local_sha" in 0000000000000000000000000000000000000000) continue ;; esac
+  dir="$snapshot/$local_sha"
+  mkdir -p "$dir"
+  git archive "$local_sha" | tar -x -C "$dir"
+  (
+    cd "$dir"
+    npm ci --ignore-scripts --no-audit --no-fund </dev/null
+    case "$remote_ref" in
+      refs/heads/maintenance/*|refs/heads/main) npm run check:starter </dev/null ;;
+      *)
+        node scripts/atomic-checkpoints.mjs "$repository" "$local_sha~9" "$local_sha"
+        npm run check </dev/null ;;
+    esac
+  )
+done

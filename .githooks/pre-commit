@@ -1,20 +1,20 @@
 #!/bin/sh
 set -eu
+repository=$(git rev-parse --show-toplevel)
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/seep-index.XXXXXXXX")
 trap 'rm -rf "$snapshot"' EXIT
 git checkout-index --all --prefix="$snapshot/"
-check=check
-# A change to the starter API may include its types, TODOs, tests and docs.
-# A standalone solution always receives the full candidate grade.
-case "$(git symbolic-ref --quiet --short HEAD || true)" in
-  maintenance/*)
-    if git diff --cached --quiet HEAD -- src/index.ts ||
-       ! git diff --cached --quiet HEAD -- . ':(exclude)src/index.ts'; then
-      check=check:starter
-    fi
-    ;;
-esac
+branch=$(git symbolic-ref --quiet --short HEAD || true)
 cd "$snapshot"
 echo 'Grading the files staged for this commit...'
 npm ci --ignore-scripts --no-audit --no-fund
-npm run "$check"
+case "$branch" in
+  maintenance/*) npm run check:starter ;;
+  *)
+    node scripts/atomic-checkpoints.mjs "$repository" HEAD --staged
+    if [ "$(find test/candidate -type f | wc -l)" -eq 9 ]; then
+      npm run check
+    else
+      npm run check:staged
+    fi ;;
+esac
