@@ -1,3 +1,5 @@
+import * as v from 'valibot';
+
 export interface UploadOptions {
   name: string;
   file: Blob;
@@ -36,6 +38,8 @@ export interface PartReceipt {
 
 export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'>;
 
+const text = v.pipe(v.string(), v.nonEmpty());
+
 export default class Seep {
   endpoint?: string;
 
@@ -46,9 +50,8 @@ export default class Seep {
     completing?: boolean;
   };
 
-  /** Keep the signer endpoint on this instance with its trailing slashes removed. */
-  setup(_options: { endpoint: string }): void {
-    throw new Error('TODO: implement Seep.setup');
+  setup({ endpoint }: { endpoint: string }): void {
+    this.endpoint = v.parse(text, endpoint).replace(/\/+$/, '');
   }
 
   /** Number the 6 MiB slices from one. The final Blob may be shorter. */
