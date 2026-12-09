@@ -3,7 +3,15 @@ set -eu
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/parting-line-index.XXXXXXXX")
 trap 'rm -rf "$snapshot"' EXIT
 git checkout-index --all --prefix="$snapshot/"
+check=check
+# Starter maintenance runs the named TODO checks. Any staged implementation
+# change must always pass the candidate grade, including on maintenance branches.
+case "$(git symbolic-ref --quiet --short HEAD || true)" in
+  maintenance/*)
+    if git diff --cached --quiet HEAD -- src/index.ts; then check=check:starter; fi
+    ;;
+esac
 cd "$snapshot"
 echo 'Grading the files staged for this commit...'
 npm ci --ignore-scripts --no-audit --no-fund
-npm run check
+npm run "$check"
