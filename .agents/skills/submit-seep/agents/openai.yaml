@@ -1,0 +1,4 @@
+interface:
+  display_name: "Submit Seep"
+  short_description: "Grade a take-home and submit its demo"
+  default_prompt: "Use $submit-seep to grade my Seep solution and propose it for the candidate gallery."

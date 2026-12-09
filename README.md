@@ -1,10 +1,10 @@
-# Parting Line
+# Seep
 
-A TypeScript take-home interview. Build a browser uploader that finishes a multipart upload when a different backend server signs the final part. Your caller supplies a file and a signer endpoint. Your implementation sends the file directly to storage and returns the object key assigned by the signer. A successful submission can run in the [candidate gallery](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html).
+A TypeScript take-home with three leaks to plug. Implement `setup`, `add` and `cancel` to build a browser uploader that finishes a multipart upload when a different backend server signs the final part. Your caller supplies a file and a signer endpoint. Your implementation sends the file directly to storage and returns the object key assigned by the signer. A successful submission can run in the [candidate gallery](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html).
 
 ## Get started
 
-1. Fork this repository, clone your fork and create a branch for your answer. [Fork Parting Line](https://github.com/AndrewHYi/parting-line/fork)
+1. Fork this repository, clone your fork and create a branch for your answer. [Fork Seep](https://github.com/AndrewHYi/seep/fork)
 2. Install Node.js 24, then run the commands below. Chromium runs against two loopback HTTP origins. The fixture creates its own files, sessions and signed URLs. In a Git checkout, `npm ci` installs a pre-commit hook that grades a clean copy of the staged files. Stage your completed `src/index.ts` before committing.
 3. Implement the three TODOs in `src/index.ts`. Keep all solution code in this file, use the browser Fetch API for requests and preserve the default class export. The same module must run in a browser tab and a dedicated worker. Use worker-compatible globals such as `fetch`, `crypto` and `AbortController`. The gallery worker has no DOM, `window`, XHR or external network access. The grader compiles your file under strict TypeScript with no runtime dependencies, imports, re-exports from other modules or triple-slash references. [Starter source](src/index.ts)
 4. Run `npm run check` until it passes. Submit the assignment and gallery PRs using the instructions below.
@@ -16,14 +16,14 @@ npm run check:starter
 npm run check
 ```
 
-On Linux, use `npx --no-install playwright install --with-deps chromium` to install Chromium’s system dependencies. On untouched starter code, `check:starter` verifies each named TODO, the packaged API and the expected failures of the browser tests. `check` runs the actual submission grade and initially fails at `PartingLine.setup`.
+On Linux, use `npx --no-install playwright install --with-deps chromium` to install Chromium’s system dependencies. On untouched starter code, `check:starter` verifies each named TODO, the packaged API and the expected failures of the browser tests. `check` runs the actual submission grade and initially fails at `Seep.setup`.
 
 ## Public API
 
 ```ts
-import PartingLine from '@sublimate-demo/parting-line';
+import Seep from '@sublimate-demo/seep';
 
-const uploader = new PartingLine();
+const uploader = new Seep();
 uploader.setup({ endpoint: '/a/signer' });
 const objectKey = await uploader.add({
   name: file.name,
@@ -60,9 +60,9 @@ The Chromium tests inspect real request bodies, cross-origin PUTs, checksums, qu
 
 ## Submit two linked pull requests
 
-In Codex, ask **“Use `$submit-parting-line` to submit my solution and propose it for the demo gallery.”** The skill runs the local checks, waits for the upstream grade and prepares the linked gallery submission. [Submission skill](.agents/skills/submit-parting-line/SKILL.md)
+In Codex, ask **“Use `$submit-seep` to submit my solution and propose it for the demo gallery.”** The skill runs the local checks, waits for the upstream grade and prepares the linked gallery submission. [Submission skill](.agents/skills/submit-seep/SKILL.md)
 
-1. Open an assignment PR from your fork into `AndrewHYi/parting-line:main`. Submit the implementation in `src/index.ts`. Wait for the upstream grade on your exact head commit. Keep the PR available for verification. [Open the assignment PR](https://github.com/AndrewHYi/parting-line/compare)
-2. Fork the research repository and register the passing assignment in its candidate gallery. Use the submission skill for the registration command and required evidence. Open your gallery PR against `AndrewHYi/nr-fargate-lb-sign-research:main` and link the two PRs in their descriptions. [Submission skill](.agents/skills/submit-parting-line/SKILL.md) · [Fork the gallery](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/fork) · [Open the gallery PR](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/compare)
+1. Open an assignment PR from your fork into `AndrewHYi/seep:main`. Submit the implementation in `src/index.ts`. Wait for the upstream grade on your exact head commit. Keep the PR available for verification. [Open the assignment PR](https://github.com/AndrewHYi/seep/compare)
+2. Fork the research repository and register the passing assignment in its candidate gallery. Use the submission skill for the registration command and required evidence. Open your gallery PR against `AndrewHYi/nr-fargate-lb-sign-research:main` and link the two PRs in their descriptions. [Submission skill](.agents/skills/submit-seep/SKILL.md) · [Fork the gallery](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/fork) · [Open the gallery PR](https://github.com/AndrewHYi/nr-fargate-lb-sign-research/compare)
 
 The gallery can publish a passing candidate while the assignment’s main branch continues to serve the starter. [Candidate gallery](https://andrewyi.xyz/nr-fargate-lb-sign-research/candidates.html)

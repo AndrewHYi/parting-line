@@ -1,5 +1,5 @@
 {
-  "name": "@sublimate-demo/parting-line",
+  "name": "@sublimate-demo/seep",
   "version": "0.1.0",
   "description": "A TypeScript take-home interview about browser multipart uploads",
   "license": "MIT",
@@ -20,10 +20,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AndrewHYi/parting-line.git"
+    "url": "git+https://github.com/AndrewHYi/seep.git"
   },
   "bugs": {
-    "url": "https://github.com/AndrewHYi/parting-line/issues"
+    "url": "https://github.com/AndrewHYi/seep/issues"
   },
   "scripts": {
     "prepare": "npm run build && node scripts/install-hooks.mjs",
