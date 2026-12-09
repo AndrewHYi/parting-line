@@ -1,3 +1,7 @@
+import ky, { isHTTPError } from 'ky';
+import { nanoid } from 'nanoid';
+import * as v from 'valibot';
+
 export interface UploadOptions {
   name: string;
   file: Blob;
@@ -36,6 +40,24 @@ export interface PartReceipt {
 
 export type AbortTarget = UploadIdentity | Pick<StartInput, 'requestId' | 'name'>;
 
+const PART_SIZE = 6 * 1024 * 1024;
+const SIGN_BATCH = 5;
+const text = v.pipe(v.string(), v.nonEmpty());
+const partNumber = v.pipe(v.number(), v.integer(), v.minValue(1));
+const batchNumbers = v.pipe(v.array(partNumber), v.minLength(1), v.maxLength(SIGN_BATCH));
+const uploadInput = v.object({ name: text, file: v.pipe(v.blob(), v.minSize(1)) });
+const session = v.object({ key: text, uploadId: text });
+const signatures = v.object({
+  urls: v.array(v.object({ partNumber, url: v.pipe(text, v.url()), checksumSHA256: text }))
+});
+
+// The signer changes upload state. Only an idempotent storage PUT is replayable.
+const signer = ky.create({ credentials: 'same-origin', retry: 0, timeout: 30_000 });
+const storage = ky.create({
+  credentials: 'omit', timeout: false,
+  retry: { limit: 1, methods: ['put'], statusCodes: [408, 429, 500, 502, 503, 504], maxRetryAfter: 3_000 }
+});
+
 export default class Seep {
   endpoint?: string;
 
@@ -46,73 +68,126 @@ export default class Seep {
     completing?: boolean;
   };
 
-  /** Keep the signer endpoint on this instance with its trailing slashes removed. */
-  setup(_options: { endpoint: string }): void {
-    throw new Error('TODO: implement Seep.setup');
+  setup({ endpoint }: { endpoint: string }): void {
+    this.endpoint = v.parse(text, endpoint).replace(/\/+$/, '');
   }
 
-  /** Number the 6 MiB slices from one. The final Blob may be shorter. */
-  sliceFile(_file: Blob): UploadPart[] {
-    throw new Error('TODO: implement Seep.sliceFile');
+  sliceFile(file: Blob): UploadPart[] {
+    return Array.from({ length: Math.ceil(file.size / PART_SIZE) }, (_, index) => ({
+      partNumber: index + 1,
+      body: file.slice(index * PART_SIZE, (index + 1) * PART_SIZE)
+    }));
   }
 
-  /** POST the file metadata and part size. Keep the request ID with the returned identity. */
-  async startUpload(_endpoint: string, _input: StartInput, _signal: AbortSignal): Promise<UploadIdentity> {
-    throw new Error('TODO: implement Seep.startUpload');
+  async startUpload(endpoint: string, input: StartInput, signal: AbortSignal): Promise<UploadIdentity> {
+    const assigned = await signer.post(endpoint + '/start', {
+      json: { ...input, partSize: PART_SIZE }, signal
+    }).json(session);
+    return { ...assigned, requestId: input.requestId };
   }
 
-  /** Ask the signer for these part numbers. Its POST may redirect to a second server. */
-  async signParts(
-    _endpoint: string, _identity: UploadIdentity, _partNumbers: number[], _signal: AbortSignal,
-  ): Promise<SignedPart[]> {
-    throw new Error('TODO: implement Seep.signParts');
+  async signParts(endpoint: string, identity: UploadIdentity, partNumbers: number[], signal: AbortSignal): Promise<SignedPart[]> {
+    const requested = new Set(v.parse(batchNumbers, partNumbers));
+    if (requested.size !== partNumbers.length) throw new Error('Part numbers must be distinct');
+    const { urls } = await signer.post(endpoint + '/sign', { json: { ...identity, partNumbers }, signal }).json(signatures);
+    for (const descriptor of urls) {
+      if (!requested.delete(descriptor.partNumber)) throw new Error('Signer returned an unexpected part number');
+    }
+    if (requested.size) throw new Error('Signer omitted a requested part');
+    return urls;
   }
 
-  /** PUT raw bytes with the signed checksum. Preserve the quoted ETag in the receipt. */
-  async putPart(_part: UploadPart, _signed: SignedPart, _signal: AbortSignal): Promise<PartReceipt> {
-    throw new Error('TODO: implement Seep.putPart');
+  async putPart(part: UploadPart, signed: SignedPart, signal: AbortSignal): Promise<PartReceipt> {
+    if (signed.partNumber !== part.partNumber) throw new Error('Signature belongs to a different part');
+    const response = await storage.put(signed.url, {
+      body: part.body, signal, headers: { 'x-amz-checksum-sha256': signed.checksumSHA256 }
+    }).catch(error => {
+      signal.throwIfAborted();
+      // The full request URL in Ky's error contains the storage signature.
+      const reason = isHTTPError(error) ? 'HTTP ' + error.response.status : 'network error';
+      throw new Error('Part ' + part.partNumber + ' upload failed (' + reason + ')');
+    });
+    return { partNumber: part.partNumber, etag: v.parse(text, response.headers.get('ETag')) };
   }
 
-  /** POST the ordered manifest. Verify the key and leave the Response readable for the caller. */
-  async completeUpload(_endpoint: string, _identity: UploadIdentity, _receipts: PartReceipt[]): Promise<Response> {
-    throw new Error('TODO: implement Seep.completeUpload');
+  async completeUpload(endpoint: string, identity: UploadIdentity, receipts: PartReceipt[]): Promise<Response> {
+    const parts = [...receipts].sort((a, b) => a.partNumber - b.partNumber);
+    const response = await signer.post(endpoint + '/complete', { json: { ...identity, parts } });
+    v.parse(v.object({ key: v.literal(identity.key) }), await response.clone().json());
+    return response;
   }
 
-  /** POST either the known identity or the original request ID and name. Await the acknowledgement. */
-  async abortUpload(_endpoint: string, _target: AbortTarget): Promise<void> {
-    throw new Error('TODO: implement Seep.abortUpload');
+  async abortUpload(endpoint: string, target: AbortTarget): Promise<void> {
+    await signer.post(endpoint + '/abort', { json: target }).arrayBuffer();
   }
 
-  /** Provided for add(): send one part at a time and report accepted bytes. */
-  protected async transferParts(
-    endpoint: string, identity: UploadIdentity, options: UploadOptions, signal: AbortSignal,
-  ): Promise<PartReceipt[]> {
+  protected async transferParts(endpoint: string, identity: UploadIdentity, options: UploadOptions, signal: AbortSignal): Promise<PartReceipt[]> {
+    const parts = this.sliceFile(options.file);
     const receipts: PartReceipt[] = [];
-    let uploaded = 0;
-    for (const part of this.sliceFile(options.file)) {
-      const [signed] = await this.signParts(endpoint, identity, [part.partNumber], signal);
-      if (!signed) throw new Error('Missing signing response for part ' + part.partNumber);
-      receipts.push(await this.putPart(part, signed, signal));
-      uploaded += part.body.size;
-      options.progress?.(uploaded / options.file.size);
+    let accepted = 0;
+    for (let i = 0; i < parts.length; i += SIGN_BATCH) {
+      const batch = parts.slice(i, i + SIGN_BATCH);
+      const signed = await this.signParts(endpoint, identity, batch.map(part => part.partNumber), signal);
+      const byNumber = new Map(signed.map(descriptor => [descriptor.partNumber, descriptor]));
+      for (const part of batch) {
+        const descriptor = byNumber.get(part.partNumber);
+        if (!descriptor) throw new Error('Missing signature for part ' + part.partNumber);
+        receipts.push(await this.putPart(part, descriptor, signal));
+        accepted += part.body.size;
+        options.progress?.(accepted / options.file.size);
+      }
     }
     return receipts;
   }
 
-  /**
-   * Validate the input and set this.active to the controller and result for cancel().
-   * Start at zero progress, call startUpload(), transferParts() and completeUpload().
-   * Keep the best known abort target. Await cleanup on failure and clear active state when settled.
-   */
-  async add(_options: UploadOptions): Promise<string> {
-    throw new Error('TODO: implement Seep.add');
+  async add(options: UploadOptions): Promise<string> {
+    const endpoint = this.endpoint;
+    if (endpoint === undefined) throw new Error('Configure the signer first');
+    if (this.active) throw new Error('This uploader already has an active file');
+    const { name, file } = v.parse(uploadInput, options);
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const requestId = nanoid();
+
+    // Install active state before invoking callbacks or sending any requests.
+    const result = Promise.resolve().then(async () => {
+      let cleanup: AbortTarget | undefined;
+      let response: Response;
+      let key: string;
+      try {
+        options.progress?.(0);
+        signal.throwIfAborted();
+        cleanup = { name, requestId };
+        const identity = await this.startUpload(endpoint, { name, requestId, size: file.size }, signal);
+        cleanup = identity;
+        const receipts = await this.transferParts(endpoint, identity, options, signal);
+        signal.throwIfAborted();
+        this.active!.completing = true;
+        response = await this.completeUpload(endpoint, identity, receipts);
+        key = identity.key;
+      } catch (error) {
+        let failure = error;
+        if (cleanup) {
+          try { await this.abortUpload(endpoint, cleanup); }
+          catch (cleanupError) { failure = cleanupError; }
+        }
+        options.error?.(failure instanceof Error ? failure.message : String(failure));
+        throw failure;
+      }
+      options.complete?.(response, key);
+      return key;
+    }).finally(() => { this.active = undefined; });
+    this.active = { controller, result };
+    return result;
   }
 
-  /**
-   * An idle call resolves. During transfer, abort the controller held in this.active and
-   * await its result. A dispatched completion must settle even if cancel() is called.
-   */
   async cancel(): Promise<void> {
-    throw new Error('TODO: implement Seep.cancel');
+    const current = this.active;
+    if (!current) return;
+    if (!current.completing) current.controller.abort();
+    try { await current.result; }
+    catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError' && current.controller.signal.aborted)) throw error;
+    }
   }
 }
